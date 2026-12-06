@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from config import get_app_config
 from database.db import fetch_one, get_connection, initialize_database
 from utils.security import hash_password
 
@@ -15,8 +16,10 @@ DEFAULT_SETTINGS = {
 }
 
 
-def seed_database(force_demo_data: bool = True) -> None:
-    """Create schema tables, default settings, initial manager, and starter warehouse data."""
+def seed_database(force_demo_data: bool | None = None) -> None:
+    """Create schema tables, default settings, initial manager, and optional starter warehouse data."""
+    app_cfg = get_app_config()
+    seed_demo = app_cfg.seed_demo_data if force_demo_data is None else bool(force_demo_data)
     initialize_database()
 
     with get_connection() as conn:
@@ -42,17 +45,17 @@ def seed_database(force_demo_data: bool = True) -> None:
                     VALUES (%s, %s, %s, %s, 'manager', 1, 0)
                     """,
                     (
-                        "manager",
-                        "Jenil Bahiram (Warehouse Manager)",
-                        "manager@warehouse-ims.local",
-                        hash_password("Manager@123"),
+                        app_cfg.initial_manager_username,
+                        app_cfg.initial_manager_name,
+                        app_cfg.initial_manager_email,
+                        hash_password(app_cfg.initial_manager_password),
                     ),
                 )
                 manager_user_id = cursor.lastrowid
             else:
                 manager_user_id = manager_row["id"]
 
-            if not force_demo_data:
+            if not seed_demo:
                 conn.commit()
                 return
 
@@ -305,5 +308,8 @@ def seed_database(force_demo_data: bool = True) -> None:
 
 def is_database_seeded() -> bool:
     """Return True when users table already has at least one manager."""
-    row = fetch_one("SELECT id FROM users WHERE role = 'manager' LIMIT 1")
-    return row is not None
+    try:
+        row = fetch_one("SELECT id FROM users WHERE role = 'manager' LIMIT 1")
+        return row is not None
+    except Exception:
+        return False

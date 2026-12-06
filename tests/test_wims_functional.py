@@ -6,12 +6,14 @@ import os
 import unittest
 from datetime import date, timedelta
 
+from config import get_app_config, get_mysql_config
 from database.db import fetch_one, reset_pool
 from database.seed import seed_database
 from services.auth_service import (
     AuthenticationError,
     AuthorizationError,
     authenticate_user,
+    change_own_password,
     has_permission,
     logout_user,
 )
@@ -236,6 +238,52 @@ class WarehouseIMSFunctionalTests(unittest.TestCase):
         # Storekeeper creation blocked for employees
         with self.assertRaises(AuthorizationError):
             create_storekeeper_account(emp, "unauth_stk", "STK-9999", "Unauth", "Secret@123")
+
+    def test_t11_cloud_config_ssl_and_self_password_change(self) -> None:
+        # Verify test DB override won over .env
+        db_row = fetch_one("SELECT DATABASE() AS db_name")
+        self.assertEqual(db_row["db_name"], os.environ["MYSQL_DATABASE"])
+
+        # Verify MYSQL_URL + inline SSL CA + production defaults
+        saved_env = {
+            k: os.environ.get(k)
+            for k in ("MYSQL_URL", "MYSQL_DATABASE", "MYSQL_SSL_CA", "APP_ENV", "SHOW_DEMO_CREDENTIALS")
+        }
+        try:
+            os.environ.pop("MYSQL_DATABASE", None)
+            os.environ["MYSQL_URL"] = "mysql://clouduser:p%40ss@db.example.com:3307/prod_wims?ssl-mode=VERIFY_CA"
+            os.environ["MYSQL_SSL_CA"] = "-----BEGIN CERTIFICATE-----\nTESTCERT\n-----END CERTIFICATE-----"
+            os.environ["APP_ENV"] = "production"
+            os.environ.pop("SHOW_DEMO_CREDENTIALS", None)
+
+            cfg = get_mysql_config()
+            self.assertEqual(cfg.host, "db.example.com")
+            self.assertEqual(cfg.port, 3307)
+            self.assertEqual(cfg.user, "clouduser")
+            self.assertEqual(cfg.password, "p@ss")
+            self.assertEqual(cfg.database, "prod_wims")
+            kwargs = cfg.connect_kwargs()
+            self.assertTrue(kwargs["ssl_verify_cert"])
+            self.assertFalse(kwargs["ssl_disabled"])
+            self.assertTrue(os.path.exists(kwargs["ssl_ca"]))
+
+            app_cfg = get_app_config()
+            self.assertTrue(app_cfg.is_production)
+            self.assertFalse(app_cfg.show_demo_credentials)
+        finally:
+            for k, v in saved_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+        # Verify self-service password change and validation
+        with self.assertRaises(AuthenticationError):
+            change_own_password(self.manager["user_id"], "WrongOldPw!", "BetterPass@1")
+        change_own_password(self.manager["user_id"], "Manager@123", "UpdatedMgr@123")
+        mgr_new = authenticate_user("manager", "manager", "UpdatedMgr@123")
+        self.assertEqual(mgr_new["user_id"], self.manager["user_id"])
+        change_own_password(self.manager["user_id"], "UpdatedMgr@123", "Manager@123")
 
 
 if __name__ == "__main__":

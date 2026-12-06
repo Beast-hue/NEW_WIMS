@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from database.db import execute_write, fetch_one, get_connection
-from utils.security import verify_password
+from utils.security import hash_password, validate_password_strength, verify_password
 
 
 class AuthenticationError(ValueError):
@@ -210,3 +210,24 @@ def require_role(user: dict[str, Any] | None, allowed_roles: set[str]) -> None:
     """Raise AuthorizationError if user is absent or lacks one of allowed_roles."""
     if not user or user.get("role") not in allowed_roles:
         raise AuthorizationError("You do not have permission to access this resource.")
+
+
+def change_own_password(user_id: int, current_password: str, new_password: str) -> None:
+    """Allow an authenticated user to change their own password securely."""
+    row = fetch_one("SELECT id, password_hash FROM users WHERE id = %s AND is_active = 1", (user_id,))
+    if not row or not verify_password(current_password, row["password_hash"]):
+        raise AuthenticationError("Current password is incorrect.")
+    ok, msg = validate_password_strength(new_password)
+    if not ok:
+        raise AuthenticationError(msg)
+    if current_password == new_password:
+        raise AuthenticationError("New password must be different from your current password.")
+    execute_write("UPDATE users SET password_hash = %s WHERE id = %s", (hash_password(new_password), user_id))
+
+
+def is_using_default_password(user_id: int, default_password: str = "Manager@123") -> bool:
+    """Return True if the specified user still has the default initial password."""
+    row = fetch_one("SELECT password_hash FROM users WHERE id = %s", (user_id,))
+    if not row:
+        return False
+    return verify_password(default_password, row["password_hash"])

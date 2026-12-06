@@ -58,3 +58,7 @@ primaryColor = "#1D4ED8"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+headless = true
+enableXsrfProtection = true

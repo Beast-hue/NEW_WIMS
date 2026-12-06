@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ChangeMeRoot123!}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-warehouse_ims}
+      MYSQL_USER: ${MYSQL_USER:-wims_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ChangeMeApp123!}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-ChangeMeRoot123!}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      SHOW_DEMO_CREDENTIALS: ${SHOW_DEMO_CREDENTIALS:-false}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      INITIAL_MANAGER_USERNAME: ${INITIAL_MANAGER_USERNAME:-manager}
+      INITIAL_MANAGER_PASSWORD: ${INITIAL_MANAGER_PASSWORD:-Manager@123}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-wims_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ChangeMeApp123!}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-warehouse_ims}
+      APP_SESSION_TIMEOUT_MINUTES: ${APP_SESSION_TIMEOUT_MINUTES:-30}
+    ports:
+      - "${PORT:-8501}:8501"
+
+volumes:
+  mysql_data:
