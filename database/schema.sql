@@ -130,7 +130,9 @@ CREATE TABLE IF NOT EXISTS orders (
     INDEX idx_orders_date (order_date),
     INDEX idx_orders_status (order_status),
     INDEX idx_orders_customer (customer_id),
-    INDEX idx_orders_employee (assigned_employee_id)
+    INDEX idx_orders_product (product_id),
+    INDEX idx_orders_employee (assigned_employee_id),
+    INDEX idx_orders_created_by (created_by_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS stock_transactions (
@@ -157,6 +159,8 @@ CREATE TABLE IF NOT EXISTS stock_transactions (
     CONSTRAINT chk_tx_non_negative_new CHECK (new_quantity >= 0),
     INDEX idx_tx_timestamp (transaction_timestamp),
     INDEX idx_tx_product (product_id),
+    INDEX idx_tx_user (performed_by_user_id),
+    INDEX idx_tx_order (order_id),
     INDEX idx_tx_type (transaction_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

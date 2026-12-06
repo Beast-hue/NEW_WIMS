@@ -6,7 +6,7 @@ import time
 
 import streamlit as st
 
-from config import get_app_config
+from config import get_app_config, get_mysql_config
 from database.db import DatabaseError, check_connection, reset_pool
 from database.seed import is_database_seeded, seed_database
 from services.auth_service import (
@@ -212,6 +212,15 @@ db_ok, db_message = _bootstrap_database_once()
 if not db_ok:
     st.error("Unable to connect to MySQL database.", icon=":material/database:")
     app_cfg = get_app_config()
+    mysql_cfg = get_mysql_config()
+    safe_msg = db_message
+    if mysql_cfg.password:
+        safe_msg = safe_msg.replace(mysql_cfg.password, "***")
+    try:
+        has_mysql_secret = "mysql" in st.secrets
+    except Exception:
+        has_mysql_secret = False
+
     if app_cfg.is_production:
         st.markdown(
             "Please verify your MySQL connection settings in Streamlit Secrets (`[mysql]`) "
@@ -220,12 +229,31 @@ if not db_ok:
     else:
         st.markdown(
             f"""
-            **Error details:** `{db_message}`
+            **Error details:** `{safe_msg}`
 
             Please ensure MySQL Server 8.0 is running and configure your credentials in `.env`
             (see `.env.example`) or `.streamlit/secrets.toml` (see `.streamlit/secrets.toml.example`).
             """
         )
+
+    with st.expander("Connection diagnostics (passwords hidden)", icon=":material/troubleshoot:"):
+        st.code(
+            f"Target host: {mysql_cfg.host}:{mysql_cfg.port}\n"
+            f"Database:    {mysql_cfg.database}\n"
+            f"User:        {mysql_cfg.user}\n"
+            f"SSL mode:    {mysql_cfg.ssl_mode or 'default'}\n"
+            f"SSL CA:      {'configured' if mysql_cfg.ssl_ca_path else 'none'}\n"
+            f"Secrets [mysql] detected: {has_mysql_secret}\n"
+            f"Error:       {safe_msg}",
+            language="text",
+        )
+        if mysql_cfg.host in {"127.0.0.1", "localhost"} and app_cfg.is_production:
+            st.warning(
+                "Host is still `127.0.0.1` — Streamlit Cloud did not find `[mysql]` secrets. "
+                "Open **Manage app → Settings → Secrets** in Streamlit Cloud and paste your cloud MySQL `[mysql]` settings.",
+                icon=":material/info:",
+            )
+
     if st.button("Retry database connection", type="primary", icon=":material/refresh:"):
         reset_pool()
         st.rerun()
