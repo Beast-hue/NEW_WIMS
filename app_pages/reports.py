@@ -120,29 +120,47 @@ with tab_weekly:
 
     with st.container(border=True):
         st.subheader("Weekly stock IN")
-        st.dataframe(pd.DataFrame(weekly_payload["stock_in"]), hide_index=True) if weekly_payload["stock_in"] else st.caption("No Stock IN transactions in this period.")
+        if weekly_payload["stock_in"]:
+            st.dataframe(pd.DataFrame(weekly_payload["stock_in"]), hide_index=True)
+        else:
+            st.caption("No Stock IN transactions in this period.")
 
     with st.container(border=True):
         st.subheader("Weekly stock OUT")
-        st.dataframe(pd.DataFrame(weekly_payload["stock_out"]), hide_index=True) if weekly_payload["stock_out"] else st.caption("No Stock OUT transactions in this period.")
+        if weekly_payload["stock_out"]:
+            st.dataframe(pd.DataFrame(weekly_payload["stock_out"]), hide_index=True)
+        else:
+            st.caption("No Stock OUT transactions in this period.")
 
     w_c1, w_c2 = st.columns(2)
     with w_c1:
         with st.container(border=True):
             st.subheader("Products added")
-            st.dataframe(pd.DataFrame(weekly_payload["products_added"]), hide_index=True) if weekly_payload["products_added"] else st.caption("No new products added in this period.")
+            if weekly_payload["products_added"]:
+                st.dataframe(pd.DataFrame(weekly_payload["products_added"]), hide_index=True)
+            else:
+                st.caption("No new products added in this period.")
     with w_c2:
         with st.container(border=True):
             st.subheader("Low-stock products")
-            st.dataframe(pd.DataFrame(weekly_payload["low_stock_products"]), hide_index=True) if weekly_payload["low_stock_products"] else st.caption("No low-stock products.")
+            if weekly_payload["low_stock_products"]:
+                st.dataframe(pd.DataFrame(weekly_payload["low_stock_products"]), hide_index=True)
+            else:
+                st.caption("No low-stock products.")
 
     with st.container(border=True):
         st.subheader("Customer orders")
-        st.dataframe(pd.DataFrame(weekly_payload["customer_orders"]), hide_index=True) if weekly_payload["customer_orders"] else st.caption("No orders placed in this period.")
+        if weekly_payload["customer_orders"]:
+            st.dataframe(pd.DataFrame(weekly_payload["customer_orders"]), hide_index=True)
+        else:
+            st.caption("No orders placed in this period.")
 
     with st.container(border=True):
         st.subheader("Current inventory summary")
-        st.dataframe(pd.DataFrame(weekly_payload["current_inventory_summary"]), hide_index=True) if weekly_payload["current_inventory_summary"] else st.caption("Inventory is empty.")
+        if weekly_payload["current_inventory_summary"]:
+            st.dataframe(pd.DataFrame(weekly_payload["current_inventory_summary"]), hide_index=True)
+        else:
+            st.caption("Inventory is empty.")
 
 with tab_monthly:
     m_preset = st.segmented_control(

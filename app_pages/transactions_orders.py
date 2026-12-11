@@ -69,7 +69,8 @@ with tab_orders:
                 else None
             )
         with f4:
-            st.space("small") if not use_date_filter else None
+            if not use_date_filter:
+                st.space("small")
             date_to = (
                 st.date_input("To", value=date.today(), key="ord_to")
                 if use_date_filter
